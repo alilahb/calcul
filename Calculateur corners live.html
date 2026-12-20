@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculateur corners live</title>
+<meta name="claude:search" content="Calculateur de corners en direct pour paris sur le total de corners. On entre la minute, les corners actuels, le total attendu avant-match, la ligne et la cote, et la page calcule les corners restants attendus (lambda), la probabilité Poisson, la cote juste et un verdict jouer ou passer. Style bandeau bleu ciel avec accent orange, champs larges.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--sky:light-dark(#4fb3e8,#1d5f8a);--card:light-dark(#f3f8fc,#12233a);--line:light-dark(#d6e4ef,#24405f);--org:#ff7a1a;--mut:light-dark(#4d6278,#9fb5cb);--ok:light-dark(#0f7a4a,#4fd69a);--no:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Outfit,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--sky);color:light-dark(#10223a,#e8f1fa);padding:22px 16px 18px}
+.w{max-width:1100px;margin:0 auto}
+header h1{font-size:clamp(28px,5vw,42px)}
+header p{margin:6px 0 0;max-width:62ch}
+.f{font-family:Outfit,sans-serif;font-weight:600;background:rgba(255,255,255,.35);padding:2px 8px;border-radius:6px;white-space:nowrap}
+</style>
+<header><div class="w">
+<h1>Calculateur corners live</h1>
+<p>λ = 0,75 × λ de base + 0,25 × rythme réel, puis ajustements, probabilité de Poisson, cote juste et verdict. Utilise-le entre la 35e et la 65e.</p>
+</div></header>
+
+<style>
+main{padding:20px 16px 40px}
+.g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media(max-width:780px){.g{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font-size:22px;margin-bottom:12px}
+.fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mut);font-weight:500}
+input[type=number],select{display:block;width:100%;margin-top:4px;font:600 18px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.seg{display:flex;gap:6px;margin-top:4px}
+.seg button{flex:1;min-height:46px;font:600 16px Inter,sans-serif;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.adj{display:grid;gap:6px;margin-top:6px}
+.adj label{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;cursor:pointer}
+.adj input{width:20px;height:20px;accent-color:var(--org);flex:none}
+.adj b{margin-left:auto;font-family:Outfit,sans-serif;color:var(--mut)}
+.warn{color:var(--org);font-size:14px;min-height:20px;margin:6px 0 0}
+.sub{margin-top:16px}
+</style>
+<main><div class="w g">
+<section>
+<h2>Données du match</h2>
+<div class="fl">
+<label>Total attendu avant-match (λ0)<input type="number" id="l0" value="10" step="0.5" min="1"></label>
+<label>Minute jouée<input type="number" id="t" value="62" step="1" min="1" max="95"></label>
+<label>Corners actuels<input type="number" id="c" value="6" step="1" min="0"></label>
+<label>Fin du match estimée<input type="number" id="end" value="95" step="1" min="90" max="105"></label>
+<label>Ligne (ex. 9,5)<input type="number" id="L" value="9.5" step="0.5" min="0.5"></label>
+<label>Cote proposée<input type="number" id="o" value="1.70" step="0.01" min="1.01"></label>
+</div>
+<div class="sub"><label>Côté du pari</label>
+<div class="seg" role="group" aria-label="Côté"><button id="sO" aria-pressed="true">Over</button><button id="sU" aria-pressed="false">Under</button></div></div>
+<div class="fl sub">
+<label>Poids du rythme réel (%)<input type="number" id="w" value="25" step="5" min="0" max="50"></label>
+<label>Marge de sécurité exigée (%)<input type="number" id="m" value="5" step="1" min="0" max="30"></label>
+</div>
+<div class="sub"><label>Ajustements (2 maximum)</label>
+<div class="adj" id="adj"></div>
+<p class="warn" id="aw"></p></div>
+</section>
+
+<style>
+.res{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.res h2{color:inherit}
+.vd{border-radius:12px;padding:16px;margin-bottom:16px;background:var(--bg);color:var(--ink)}
+.vd .big{font-size:clamp(30px,5vw,44px)}
+.vd p{margin:6px 0 0}
+.vd.ok .big{color:var(--ok)}.vd.no .big{color:var(--no)}.vd.na .big{color:var(--mut)}
+.kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kp div{background:rgba(127,127,127,.15);border-radius:10px;padding:10px 12px}
+.kp span{display:block;font-size:13px;opacity:.8}
+.kp strong{font-family:Outfit,sans-serif;font-size:26px;font-weight:600}
+.kp .hi strong{color:var(--org)}
+.st{margin:16px 0 0;font-size:14px;line-height:1.7;opacity:.9}
+.st code{font-family:inherit;font-weight:600}
+.bars{margin-top:16px}
+.bars p{margin:0 0 6px;font-size:14px;opacity:.85}
+.br{display:grid;grid-template-columns:3.2em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.br i{display:block;height:14px;border-radius:4px;background:rgba(127,127,127,.35)}
+.br i.w{background:var(--ok)}.br i.p{background:var(--org)}.br i.l{background:var(--no)}
+</style>
+<section class="res">
+<h2>Résultat</h2>
+<div class="vd na" id="vd"><div class="big" id="vt">—</div><p id="vs"></p></div>
+<div class="kp">
+<div><span>Minutes restantes (M)</span><strong id="kM">—</strong></div>
+<div class="hi"><span>Corners restants attendus (λ)</span><strong id="kL">—</strong></div>
+<div><span>Probabilité de gagner</span><strong id="kP">—</strong></div>
+<div class="hi"><span>Cote juste</span><strong id="kF">—</strong></div>
+<div><span>Cote minimale à jouer</span><strong id="kMin">—</strong></div>
+<div><span>Valeur à la cote proposée</span><strong id="kE">—</strong></div>
+</div>
+<p class="st" id="st"></p>
+<div class="bars"><p>Corners en plus d'ici la fin (probabilité)</p><div id="bars"></div></div>
+</section>
+</div></main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const ADJ=[
+ ['fav','Favori mené ou nul après la 55e',1.2],
+ ['lead2','Une équipe mène de 2 buts ou plus',0.8],
+ ['rL','Rouge contre l\'équipe qui mène',1.15],
+ ['rT','Rouge contre l\'équipe menée',0.85],
+ ['pr','Pression unilatérale forte',1.1],
+ ['cl','Match fermé, beaucoup d\'arrêts',0.9]];
+$('adj').innerHTML=ADJ.map(([id,t,f])=>`<label><input type="checkbox" id="a_${id}" data-f="${f}">${t}<b>× ${String(f).replace('.',',')}</b></label>`).join('');
+let side='Over';
+const fmt=(x,d=2)=>Number.isFinite(x)?x.toFixed(d).replace('.',','):'—';
+const pmf=(k,l)=>{if(k<0)return 0;let p=Math.exp(-l);for(let i=1;i<=k;i++)p*=l/i;return p};
+const cdf=(k,l)=>{let s=0;for(let i=0;i<=k;i++)s+=pmf(i,l);return s};
+function calc(){
+ const l0=+$('l0').value,t=+$('t').value,c=+$('c').value,end=+$('end').value,L=+$('L').value,o=+$('o').value,w=(+$('w').value)/100,mg=(+$('m').value)/100;
+ const checked=[...document.querySelectorAll('#adj input:checked')];
+ $('aw').textContent=checked.length>2?'Plus de 2 ajustements : le playbook conseille de ne pas les empiler.':'';
+ let fac=checked.reduce((a,e)=>a*+e.dataset.f,1);
+ const M=Math.max(0,(t<=45?end+3:end)-t);
+ const base=l0*M/end, pace=t>0?c/t*M:0;
+ const lam0=(1-w)*base+w*pace, lam=lam0*fac;
+ $('kM').textContent=fmt(M,0);$('kL').textContent=fmt(lam,2);
+ // win/push/lose
+ let pw,pp=0,need;
+ const whole=Math.abs(L-Math.round(L))<1e-9;
+ if(side==='Over'){
+  need=Math.floor(L)-c+1; // extra corners to win
+  pw=need<=0?1:1-cdf(need-1,lam);
+  if(whole){const k=L-c;pp=k>=0?pmf(k,lam):0}
+ }else{
+  const maxK=Math.ceil(L)-1-c; // max extra corners still winning
+  pw=maxK<0?0:cdf(maxK,lam);
+  if(whole){const k=L-c;pp=k>=0?pmf(k,lam):0}
+  need=maxK;
+ }
+ const pl=Math.max(0,1-pw-pp);
+ const fair=pw>0?1+pl/pw:Infinity, minO=fair*(1+mg);
+ const ev=pw*(o-1)-pl;
+ $('kP').textContent=fmt(pw*100,0)+' %'+(pp>0.005?` (+${fmt(pp*100,0)} % remb.)`:'');
+ $('kF').textContent=Number.isFinite(fair)?fmt(fair):'—';
+ $('kMin').textContent=Number.isFinite(minO)?fmt(minO):'—';
+ $('kE').textContent=(ev>=0?'+':'')+fmt(ev*100,1)+' %';
+ const vd=$('vd');let cls='na',vt,vs;
+ if(side==='Over'&&need<=0){vt='Déjà gagné';vs='La ligne est déjà dépassée.';}
+ else if(side==='Under'&&need<0){vt='Déjà perdu';vs='La ligne est déjà dépassée.';}
+ else if(t<35||t>65){cls=o>=minO?'ok':'no';vt=o>=minO?'Valeur, hors fenêtre':'Passe';vs=`Minute ${t} : hors de la fenêtre 35e–65e du playbook.`+(o>=minO?' À ne jouer qu\'avec prudence.':'');}
+ else if(o>=minO){cls='ok';vt='Pari possible';vs=`Cote ${fmt(o)} ≥ cote minimale ${fmt(minO)}.`;}
+ else{cls='no';vt='On passe';vs=`Cote ${fmt(o)} < cote minimale ${fmt(minO)}.`;}
+ if(side==='Under'&&t<20&&need>=0){cls='no';vt='On passe';vs='Pas d\'Under avant la 20e (−36 % dans ton historique).';}
+ vd.className='vd '+cls;$('vt').textContent=vt;$('vs').textContent=vs;
+ $('st').innerHTML=`λ de base = ${fmt(l0,1)} × ${M} ÷ ${end} = <code>${fmt(base)}</code> · rythme réel = ${c} ÷ ${t} × ${M} = <code>${fmt(pace)}</code><br>λ = ${fmt(1-w)} × ${fmt(base)} + ${fmt(w)} × ${fmt(pace)} = <code>${fmt(lam0)}</code>${fac!==1?` · × ${fmt(fac)} (ajustements) = <code>${fmt(lam)}</code>`:''}<br>`+(side==='Over'?`Il faut <code>${Math.max(0,need)}</code> corner(s) de plus pour gagner.`:`Gagné si <code>${Math.max(0,need)}</code> corner(s) de plus ou moins.`);
+ // bars
+ const rows=[];const top=Math.max(8,Math.ceil(lam*2));
+ for(let k=0;k<=top;k++){
+  const p=k===top?1-cdf(top-1,lam):pmf(k,lam), tot=c+k;
+  let r;if(side==='Over')r=tot>L?'w':tot===L?'p':'l';else r=tot<L?'w':tot===L?'p':'l';
+  rows.push(`<div class="br"><span>+${k}${k===top?'+':''}</span><i class="${r}" style="width:${Math.max(1,p*250)}%;max-width:100%"></i><span>${fmt(p*100,0)} %</span></div>`);
+ }
+ $('bars').innerHTML=rows.join('');
+}
+function setSide(s){side=s;$('sO').setAttribute('aria-pressed',s==='Over');$('sU').setAttribute('aria-pressed',s==='Under');try{localStorage.setItem('cside',s)}catch(e){}calc()}
+$('sO').addEventListener('click',()=>setSide('Over'));
+$('sU').addEventListener('click',()=>setSide('Under'));
+document.addEventListener('input',calc);document.addEventListener('change',calc);
+try{const s=localStorage.getItem('cside');if(s==='Under'||s==='Over')side=s}catch(e){}
+setSide(side);
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
